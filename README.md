@@ -36,9 +36,10 @@ curl -X POST http://localhost:8080/items \
   -H "Content-Type: application/json" \
   -d '{"title": "Write demo tests", "description": "Cover edge cases", "status": "todo"}'
 
-# 3. List all items (or filter by status: todo, in_progress, done)
+# 3. List all items (filter by status: todo, in_progress, done, and/or search by title)
 curl http://localhost:8080/items
 curl "http://localhost:8080/items?status=todo"
+curl "http://localhost:8080/items?title=demo"
 
 # 4. Update an item
 curl -X PATCH http://localhost:8080/items/1 \

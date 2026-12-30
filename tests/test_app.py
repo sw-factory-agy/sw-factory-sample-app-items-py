@@ -79,3 +79,70 @@ def test_api_error_responses() -> None:
 
     bad_status = client.post("/items", json={"title": "Valid", "status": "invalid"})
     assert bad_status.status_code == 422
+
+
+def test_service_search_items_by_title() -> None:
+    store = ItemService()
+    store.create_item("Recommended reading", status="todo")
+    store.create_item("Python tutorials", status="in_progress")
+    store.create_item("Reading list", status="done")
+
+    assert [i.title for i in store.list_items(title="reco")] == ["Recommended reading"]
+    assert [i.title for i in store.list_items(title="RECOMMENDED")] == ["Recommended reading"]
+    assert [i.title for i in store.list_items(title="read")] == ["Recommended reading", "Reading list"]
+    assert store.list_items(title="nonexistent") == []
+    assert len(store.list_items(title=None)) == 3
+    assert len(store.list_items(title="")) == 3
+    assert len(store.list_items(title="   ")) == 3
+    assert [i.title for i in store.list_items(status="done", title="read")] == ["Reading list"]
+
+
+def test_api_search_items_by_title_partial_case_insensitive() -> None:
+    client = TestClient(app)
+    client.post("/items", json={"title": "Recommended reading", "status": "todo"})
+    client.post("/items", json={"title": "Python tutorials", "status": "todo"})
+
+    for query in ("reco", "read", "READ", "RECOMMENDED", "  reco  "):
+        resp = client.get("/items", params={"title": query})
+        assert resp.status_code == 200
+        titles = [item["title"] for item in resp.json()]
+        assert titles == ["Recommended reading"]
+
+
+def test_api_search_items_by_title_multiple_matches() -> None:
+    client = TestClient(app)
+    client.post("/items", json={"title": "Read book", "status": "todo"})
+    client.post("/items", json={"title": "Reading list", "status": "done"})
+    client.post("/items", json={"title": "Python book", "status": "todo"})
+
+    resp = client.get("/items", params={"title": "read"})
+    assert resp.status_code == 200
+    titles = [item["title"] for item in resp.json()]
+    assert titles == ["Read book", "Reading list"]
+
+    combined_resp = client.get("/items", params={"title": "read", "status": "done"})
+    assert combined_resp.status_code == 200
+    assert [item["title"] for item in combined_resp.json()] == ["Reading list"]
+
+
+def test_api_search_items_by_title_no_matches() -> None:
+    client = TestClient(app)
+    client.post("/items", json={"title": "Recommended reading", "status": "todo"})
+
+    resp = client.get("/items", params={"title": "nonexistent"})
+    assert resp.status_code == 200
+    assert resp.json() == []
+
+
+def test_api_list_items_without_title_filter() -> None:
+    client = TestClient(app)
+    client.post("/items", json={"title": "Recommended reading", "status": "todo"})
+    client.post("/items", json={"title": "Python tutorials", "status": "done"})
+
+    resp = client.get("/items")
+    assert resp.status_code == 200
+    assert [item["title"] for item in resp.json()] == ["Recommended reading", "Python tutorials"]
+
+    empty_resp = client.get("/items", params={"title": ""})
+    assert empty_resp.status_code == 200
+    assert [item["title"] for item in empty_resp.json()] == ["Recommended reading", "Python tutorials"]
